@@ -8,6 +8,7 @@ from datetime import date
 from html import escape
 from html.parser import HTMLParser
 import math
+import json
 from pathlib import Path
 import random
 import re
@@ -24,7 +25,7 @@ class Calendar(HTMLParser):
     def handle_starttag(self, tag, attrs):
         attrs = dict(attrs)
         if tag == 'td' and 'data-date' in attrs:
-            self.days[attrs['id']] = {'date': attrs['data-date'], 'count': None}
+            self.days[attrs['id']] = {'date': attrs['data-date'], 'count': None, 'level': int(attrs['data-level'])}
         if tag == 'tool-tip':
             self.tooltip = attrs.get('for')
             self.text = []
@@ -57,7 +58,7 @@ def parse_calendar(html):
 
 def render(days, user, light=False):
     bg, ink, muted, line = ('#f4f5f0', '#202c29', '#61736c', '#dce4dc') if light else ('#0b1219', '#e1eee8', '#8da59b', '#1b3039')
-    front, side, top = ('#539a80', '#367560', '#a3d4ad') if light else ('#306a60', '#204b4b', '#b2e8c1')
+    palette = ['#eff2f5','#aceebb','#4ac26b','#2da44e','#116329'] if light else ['#151b23','#033a16','#196c2e','#2ea043','#56d364']
     total = sum(day['count'] for day in days)
     peak = max(day['count'] for day in days)
     first = date.fromisoformat(days[0]['date'])
@@ -86,6 +87,10 @@ def render(days, user, light=False):
         x,y = project(week,weekday)
         buildings.append((y,x,day))
     for y,x,day in sorted(buildings, key=lambda item: (item[0],item[1])):
+        top = palette[day['level']]
+        rgb = [int(top[i:i+2],16) for i in (1,3,5)]
+        front = '#' + ''.join(f'{int(c*.78):02x}' for c in rgb)
+        side = '#' + ''.join(f'{int(c*.57):02x}' for c in rgb)
         height = 0 if day['count'] == 0 else 8 + 120 * math.log1p(day['count']) / math.log1p(max(1,peak))
         a,b,c,d = (x,y),(x+14,y-2.4),(x+22,y+3.5),(x+8,y+5.9)
         at,bt,ct,dt = [(px,py-height) for px,py in [a,b,c,d]]
@@ -101,7 +106,7 @@ def render(days, user, light=False):
             svg.append(polygon([a,b,c,d],line))
         svg.append('</g>')
     active = sum(day['count'] > 0 for day in days)
-    svg.append(f'<path d="M46 478H1154" stroke="{line}"/><text x="46" y="512" fill="{ink}" font-size="14">{total:,} contributions</text><text x="260" y="512" fill="{muted}" font-size="12">{active} active days</text><text x="1154" y="512" text-anchor="end" fill="{muted}" font-size="11">One day. One building. Height = activity.</text></g></svg>')
+    svg.append(f'<path d="M46 478H1154" stroke="{line}"/><text x="46" y="512" fill="{ink}" font-size="14">{total:,} contributions</text><text x="260" y="512" fill="{muted}" font-size="12">{active} active days</text><text x="1154" y="512" text-anchor="end" fill="{muted}" font-size="12">Click to explore in 3D</text></g></svg>')
     return ''.join(svg)
 
 
@@ -126,6 +131,9 @@ def main():
         temporary = path.with_suffix('.tmp')
         temporary.write_text(render(days, options.user, theme=='light'), encoding='utf-8')
         temporary.replace(path)
+    viewer = output.parent / 'docs'
+    viewer.mkdir(exist_ok=True)
+    (viewer / 'activity.json').write_text(json.dumps({'user':options.user,'days':days},separators=(',',':')),encoding='utf-8')
     print(f'Generated skyline: {len(days)} days, {sum(d["count"] for d in days):,} contributions.')
 
 
