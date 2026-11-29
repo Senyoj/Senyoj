@@ -15,8 +15,6 @@ clear.onclick=unpin;
 try{
  const response=await fetch('./activity.json');if(!response.ok)throw Error('Calendar unavailable');const data=await response.json();days=data.days;user=data.user;
  if(!Array.isArray(days)||!days.length||days.some(day=>!/^\d{4}-\d{2}-\d{2}$/.test(day.date)||!Number.isInteger(day.count)||day.count<0||!Number.isInteger(day.level)||day.level<0||day.level>4))throw Error('Invalid activity data');
- document.querySelector('#summary').textContent=`${days.reduce((sum,day)=>sum+day.count,0).toLocaleString()} contributions across ${days.length} days. Built from ${user}’s public GitHub calendar.`;
- const calendar=document.querySelector('#calendar');days.forEach((day,index)=>{const button=document.createElement('button');button.type='button';button.setAttribute('aria-pressed','false');button.setAttribute('aria-label',label(day));button.style.borderLeft=`3px solid ${palette[day.level]}`;const date=document.createElement('span');date.textContent=day.date;const count=document.createElement('small');count.textContent=`${day.count} contributions`;button.append(date,count);button.onclick=()=>inspect(index,true);calendar.append(button);});
  try{await buildScene();}catch(error){console.error(error);document.querySelector('#error').hidden=false;canvas.hidden=true;}
 }catch(error){document.querySelector('#summary').textContent='The calendar could not load. Please refresh to try again.';document.querySelector('#error').hidden=false;console.error(error);}
 
